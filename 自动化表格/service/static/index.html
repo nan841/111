@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TikTok 抓取插件</title>
+  <link rel="stylesheet" href="/static/app.css?v=20260411-ai2" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div>
+        <h1>TikTok 抓取插件</h1>
+        <p>支持：字段可勾选抓取、缺失字段自动创建、日期/整数格式自动处理、点击单元格后立即显示当前选中。</p>
+      </div>
+      <button id="btnHealth" class="btn btn-soft">检测本地服务</button>
+    </header>
+
+    <section class="card settings-card">
+      <div class="card-title-row">
+        <div>
+          <h2>抓取设置</h2>
+          <p class="section-desc">这里控制抓多少条、抓哪一列账号，以及哪些字段要写入。</p>
+        </div>
+        <span id="sdkStatus" class="status-chip status-pending">SDK 未初始化</span>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>抓取视频数目</span>
+          <input id="videoLimit" type="number" min="1" max="500" value="20" />
+        </label>
+
+        <label class="field">
+          <span>回填规则（批量单行模式用）</span>
+          <select id="pickStrategy">
+            <option value="latest">最新发布</option>
+            <option value="top_play">播放量最高</option>
+            <option value="top_like">点赞数最高</option>
+            <option value="first">接口返回第一条</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>账号列名</span>
+          <input id="accountFieldName" type="text" value="账号" />
+        </label>
+
+        <label class="field">
+          <span>跳过空账号行</span>
+          <select id="skipEmptyHandle">
+            <option value="true">是</option>
+            <option value="false">否</option>
+          </select>
+        </label>
+      </div>
+
+      <section class="mapping-box">
+        <div class="mapping-head">
+          <div>
+            <h3>字段映射与自动建字段</h3>
+            <p class="section-desc">勾选“抓取”才会写入；勾选“自动创建”后，如果表里没有这个字段，会自动新建；已有同名字段会尽量自动调整成日期/整数等合适格式。</p>
+          </div>
+          <div class="mapping-actions">
+            <button id="btnEnableAllFields" class="btn btn-soft btn-small">全部抓取</button>
+            <button id="btnDisableAllFields" class="btn btn-soft btn-small">全部不抓取</button>
+            <button id="btnAutoCreateAllFields" class="btn btn-soft btn-small">全部自动创建</button>
+            <button id="btnAutoCreateNoneFields" class="btn btn-soft btn-small">全部不自动创建</button>
+          </div>
+        </div>
+
+        <div class="mapping-table-wrap">
+          <table class="mapping-table">
+            <thead>
+              <tr>
+                <th>字段用途</th>
+                <th>抓取</th>
+                <th>缺失自动创建</th>
+                <th>表格字段名</th>
+                <th>建议类型</th>
+              </tr>
+            </thead>
+            <tbody id="fieldConfigBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section class="card actions-card">
+      <div class="card-title-row">
+        <div>
+          <h2>操作</h2>
+          <p class="section-desc">主操作、更新操作、批量操作分开；按钮样式统一；批量新增支持插件页直接粘贴账号，一行一个。</p>
+        </div>
+      </div>
+
+      <div class="action-layout action-layout-wide">
+        <div class="action-group action-group-primary">
+          <div class="action-group-title">主操作</div>
+          <div class="action-grid">
+            <button id="btnCurrent" class="btn btn-action btn-main">选中首行后，向下填写该账号全部视频</button>
+            <button id="btnUpdateCurrentBlock" class="btn btn-action btn-sub">更新当前账号区域并把新视频顶到最上面</button>
+            <button id="btnUpdateAllBlocks" class="btn btn-action btn-sub">全局更新当前视图全部账号区域</button>
+          </div>
+          <p class="hint">第一种适合首次写入；第二种适合你已经写过这批行了，现在要把这块区域刷新成“按发布时间从新到旧”的最新结果；第三种不用你逐个点击账号，会按当前视图里已有的账号连续区域逐块更新，并把每个账号的新视频顶到各自区域最上面。</p>
+        </div>
+
+        <div class="action-group">
+          <div class="action-group-title">批量操作（基于表格账号列）</div>
+          <div class="action-grid">
+            <button id="btnAllRows" class="btn btn-action btn-sub">更新账号列全部行（每行回填 1 条代表视频）</button>
+            <button id="btnAppendVideos" class="btn btn-action btn-sub">按账号列逐个抓取全部视频并立即新增</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-layout-single">
+        <div class="action-group">
+          <div class="action-group-title">插件页批量输入账号并自动新增</div>
+          <label class="field">
+            <span>一行一个账号，也支持粘贴 @handle 或主页链接</span>
+            <textarea id="batchHandlesText" class="batch-textarea" placeholder="例如：&#10;thriftking00&#10;@abc123&#10;https://www.tiktok.com/@somebody"></textarea>
+          </label>
+          <div class="action-grid action-grid-1">
+            <button id="btnBatchInputAppend" class="btn btn-action btn-sub">按输入顺序逐个抓取并立即写入</button>
+          </div>
+          <p class="hint">这个模式会抓完一个账号就立刻写一个账号，不会等全部账号抓完才一起写，前面成功的内容不会白费。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card info-card">
+      <div class="info-row"><span>当前表</span><strong id="currentTableName">-</strong></div>
+      <div class="info-row"><span>当前选中记录</span><strong id="currentRecordId">-</strong></div>
+      <div class="info-row"><span>当前选中字段</span><strong id="currentFieldName">-</strong></div>
+      <div class="info-row"><span>本地服务</span><strong id="healthText">未检测</strong></div>
+    </section>
+
+    <section class="card ai-card">
+      <div class="card-title-row">
+        <div>
+          <h2>AI 表格分析</h2>
+          <p class="section-desc">实时读取当前表格或当前视图的数据，把表格快照发给 DeepSeek 分析。API Key 只会发到你本地后端转发，不会写入服务端文件。</p>
+        </div>
+        <span id="aiStatus" class="status-chip status-pending">未分析</span>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>DeepSeek API Key</span>
+          <input id="aiApiKey" type="password" placeholder="sk-..." autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span>模型</span>
+          <select id="aiModel">
+            <option value="deepseek-chat">deepseek-chat（更快）</option>
+            <option value="deepseek-reasoner">deepseek-reasoner（更强推理）</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>读取范围</span>
+          <select id="aiScope">
+            <option value="visible">当前视图可见记录</option>
+            <option value="all">当前表全部记录</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>最多读取行数</span>
+          <input id="aiMaxRows" type="number" min="10" max="1000" value="200" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>你想问 AI 什么</span>
+        <textarea id="aiQuestion" class="ai-question" placeholder="例如：&#10;1. 帮我找出高播放视频的共同点&#10;2. 帮我找出低播放视频的问题&#10;3. 根据美国/墨西哥市场给我下一步优化建议"></textarea>
+      </label>
+
+      <label class="field">
+        <span>系统提示词（可直接修改）</span>
+        <textarea id="aiSystemPrompt" class="ai-prompt"></textarea>
+      </label>
+
+      <div class="ai-action-row">
+        <button id="btnAiAnalyze" class="btn btn-main">读取表格并分析</button>
+        <button id="btnAiResetPrompt" class="btn btn-soft">恢复默认提示词</button>
+        <button id="btnAiClearAnswer" class="btn btn-soft">清空分析结果</button>
+      </div>
+
+      <div class="ai-meta" id="aiMeta">等待读取表格并分析…</div>
+      <pre id="aiAnswer" class="ai-answer-box">这里会显示 AI 分析结果。</pre>
+    </section>
+
+    <section class="card log-card">
+      <div class="card-title-row">
+        <h2>运行日志</h2>
+        <button id="btnClearLog" class="btn btn-soft">清空</button>
+      </div>
+      <pre id="logBox" class="log-box">等待操作…</pre>
+    </section>
+  </div>
+
+  <script type="module" src="/static/app.js?v=20260411-ai2"></script>
+</body>
+</html>

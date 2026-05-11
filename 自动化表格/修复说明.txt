@@ -1,0 +1,1 @@
+已从原始文件 1.txt 同步 USER_COOKIE 到 service/tiktok_core.py，并保留之前的 secUid/地区方案修复。
